@@ -1,0 +1,14 @@
+{
+  "attempt_id": "46312442918-1",
+  "collection_status": "complete",
+  "completed_units": 15,
+  "expected_units": 15,
+  "group": "coastal",
+  "row_count": 690,
+  "scheduled_slot": "2026-11-29T20:00Z",
+  "sha256": "bdce16bc02fc3fc85ac465c31a1c8f07a898fc7335b83d1d66f59c68c1b18093",
+  "shard_path": "archive/date=2026-11-29/group=coastal/run=2026-11-29T21-29-59Z.csv.gz",
+  "sweep_end": "2026-11-29 21:30:35",
+  "sweep_start": "2026-11-29 21:29:59",
+  "trigger": "schedule"
+}
