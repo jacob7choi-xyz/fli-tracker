@@ -1,0 +1,14 @@
+{
+  "attempt_id": "47973714181-1",
+  "collection_status": "complete",
+  "completed_units": 36,
+  "expected_units": 36,
+  "group": "longhaul",
+  "row_count": 1656,
+  "scheduled_slot": "2026-12-08T01:00Z",
+  "sha256": "20c0a0aee04ade0f85584c7189e099c844b9fc4d37fc4ef3e7ef0852f7756540",
+  "shard_path": "archive/date=2026-12-08/group=longhaul/run=2026-12-08T02-48-05Z.csv.gz",
+  "sweep_end": "2026-12-08 02:49:31",
+  "sweep_start": "2026-12-08 02:48:05",
+  "trigger": "schedule"
+}
