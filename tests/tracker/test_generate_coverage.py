@@ -11,6 +11,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 _SPEC = importlib.util.spec_from_file_location(
     "generate_coverage",
     Path(__file__).resolve().parents[2] / "scripts" / "generate_coverage.py",
@@ -117,9 +119,44 @@ class TestScheduleModelMatchesWorkflows:
     It does NOT protect history. Editing a cron AND updating GROUP_OFFSETS
     leaves this test green while the new schedule is applied retroactively to
     older slots. That requires a schedule-epoch model, which is deliberately
-    not built yet because no cron has ever changed. See the scope limits in
+    not built yet because no cron hour field has ever changed (only the
+    minutes moved, which slotting ignores). See the scope limits in
     scripts/generate_coverage.py.
     """
+
+    @staticmethod
+    def _cron(group: str) -> str:
+        import re as _re
+
+        root = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+        text = (root / f"watch-{group}.yml").read_text()
+        return _re.search(r'cron:\s*"([^"]+)"', text).group(1)
+
+    @pytest.mark.parametrize("group", sorted(cov_mod.GROUP_OFFSETS))
+    def test_cron_minute_is_off_the_hour(self, group: str):
+        # GitHub documents the start of every hour as a high-load time when
+        # schedule events can be delayed or dropped.
+        minute = self._cron(group).split()[0]
+        assert minute.isdigit() and int(minute) != 0, f"{group}: cron minute {minute!r}"
+
+    def test_cron_minutes_are_distinct(self):
+        minutes = [self._cron(g).split()[0] for g in cov_mod.GROUP_OFFSETS]
+        assert len(set(minutes)) == len(minutes), minutes
+
+    @pytest.mark.parametrize(
+        ("sweep_start", "offset", "expected"),
+        [
+            ("2026-12-10 00:07:05", 0, "2026-12-10T00:00Z"),  # domestic, on time
+            ("2026-12-10 01:11:40", 1, "2026-12-10T01:00Z"),  # longhaul, on time
+            ("2026-12-10 02:13:12", 2, "2026-12-10T02:00Z"),  # coastal, on time
+            ("2026-12-10 07:59:59", 2, "2026-12-10T02:00Z"),  # coastal, 5h46m59s late
+            # Documented cost of the off-hour minute: a coastal run more than
+            # 5h47m after its 02:13 cron time is counted in the next slot.
+            ("2026-12-10 08:00:00", 2, "2026-12-10T08:00Z"),
+        ],
+    )
+    def test_off_hour_start_keeps_its_slot(self, sweep_start: str, offset: int, expected: str):
+        assert cov_mod.scheduled_slot(sweep_start, offset) == expected
 
     def test_offsets_match_workflow_crons(self):
         import re as _re

@@ -39,10 +39,15 @@ Two scope limits worth stating, because neither is enforced by code:
 
     The expected schedule is single-epoch. GROUP_OFFSETS describes the
     schedule as it is now and is applied across all of history. That is
-    correct only while the crons have never changed, which is true as of
-    2026-08-10. Changing a cron and updating GROUP_OFFSETS to match would
-    keep every test green while retroactively reinterpreting older slots
-    under the newer schedule. Before the first schedule change, make the
+    correct only while the crons' hour fields have never changed, which is
+    true as of 2026-12-09. The minute fields moved off :00 on 2026-12-09
+    (domestic :07, longhaul :11, coastal :13). scheduled_slot floors a sweep
+    start to the hour on the 6-hour grid, so the grid is unchanged, but a
+    run may now be at most 5h53m / 5h49m / 5h47m late (was 6h) before it is
+    counted in the next slot. Changing a cron's hours and updating
+    GROUP_OFFSETS to match would keep every test green while retroactively
+    reinterpreting older slots under the newer schedule. Before the first
+    change to a cron's hours, make the
     expected schedule versioned by epoch and resolve each slot against the
     schedule that was live at that time.
 

@@ -2,8 +2,13 @@ name: Price Watch (Long-haul)
 
 on:
   schedule:
-    # Every 6 hours starting at 1am UTC (offset: domestic=0h, longhaul=1h, coastal=2h)
-    - cron: "0 1,7,13,19 * * *"
+    # Every 6 hours starting at 01:11 UTC (offset: domestic=0h, longhaul=1h, coastal=2h)
+    # Minute is off :00 because GitHub documents the start of every hour as a
+    # high-load time when schedule events can be delayed or dropped. Slots are
+    # assigned by flooring the start time to the hour on the 6-hour grid
+    # (scripts/generate_coverage.py), so a run that starts more than 5h49m
+    # after this cron time is counted in the next slot (was 6h at minute 0).
+    - cron: "11 1,7,13,19 * * *"
   workflow_dispatch:
     inputs:
       simulate_notify_failure:
