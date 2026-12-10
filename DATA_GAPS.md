@@ -16,8 +16,12 @@ so, so reproducing a historical rollup needs the generator version too.
 
 **Standing invariant: the expected schedule is single-epoch.** The generator
 applies today's cron schedule across all of history, which is correct only
-while the crons have never changed (true as of 2026-08-10). Changing a cron
-and updating the generator to match would keep every test green while
+while the crons' hour fields have never changed (true as of 2026-12-09).
+On 2026-12-09 the cron minutes moved off :00 (domestic :07, longhaul :11,
+coastal :13). Slotting floors to the hour, so the slot grid is unchanged,
+but the lateness a run can have before it is counted in the next slot
+shrank from 6h to 5h53m, 5h49m, and 5h47m respectively. Changing a cron's
+hours and updating the generator to match would keep every test green while
 retroactively reinterpreting older slots under the newer schedule. Before
 the first schedule change, make the expected schedule versioned by epoch and
 resolve each slot against the schedule live at that time. The existing

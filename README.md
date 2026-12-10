@@ -264,9 +264,9 @@ concurrency group so only one writer touches the data branch at a time:
 
 | Workflow | Routes | Schedule (UTC) |
 |---|---|---|
-| `watch-domestic.yml` | US, Caribbean, Mexico, Central America, Canada | 00/06/12/18 |
-| `watch-longhaul.yml` | Europe, Asia, South America, everything else | 01/07/13/19 |
-| `watch-coastal.yml` | Major US coastal metros | 02/08/14/20 |
+| `watch-domestic.yml` | US, Caribbean, Mexico, Central America, Canada | 00:07/06:07/12:07/18:07 |
+| `watch-longhaul.yml` | Europe, Asia, South America, everything else | 01:11/07:11/13:11/19:11 |
+| `watch-coastal.yml` | Major US coastal metros | 02:13/08:13/14:13/20:13 |
 
 Observations are persisted to a dedicated `data` branch:
 

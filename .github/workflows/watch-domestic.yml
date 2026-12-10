@@ -2,8 +2,13 @@ name: Price Watch (Domestic)
 
 on:
   schedule:
-    # Every 6 hours starting at midnight UTC
-    - cron: "0 */6 * * *"
+    # Every 6 hours starting at 00:07 UTC (offset: domestic=0h, longhaul=1h, coastal=2h)
+    # Minute is off :00 because GitHub documents the start of every hour as a
+    # high-load time when schedule events can be delayed or dropped. Slots are
+    # assigned by flooring the start time to the hour on the 6-hour grid
+    # (scripts/generate_coverage.py), so a run that starts more than 5h53m
+    # after this cron time is counted in the next slot (was 6h at minute 0).
+    - cron: "7 */6 * * *"
   workflow_dispatch:
     inputs:
       simulate_notify_failure:
