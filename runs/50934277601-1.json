@@ -1,0 +1,14 @@
+{
+  "attempt_id": "50934277601-1",
+  "collection_status": "partial",
+  "completed_units": 61,
+  "expected_units": 75,
+  "group": "domestic",
+  "row_count": 0,
+  "scheduled_slot": "2026-12-22T00:00Z",
+  "sha256": null,
+  "shard_path": null,
+  "sweep_end": "2026-12-22 00:32:06",
+  "sweep_start": "2026-12-22 00:22:43",
+  "trigger": "schedule"
+}
