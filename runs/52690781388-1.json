@@ -1,0 +1,14 @@
+{
+  "attempt_id": "52690781388-1",
+  "collection_status": "complete",
+  "completed_units": 75,
+  "expected_units": 75,
+  "group": "domestic",
+  "row_count": 736,
+  "scheduled_slot": "2026-12-30T00:00Z",
+  "sha256": "907410f52d336395f67a79da8a9121e213d394a0057e4ba66f9555f6c580ba2d",
+  "shard_path": "archive/date=2026-12-30/group=domestic/run=2026-12-30T05-58-14Z.csv.gz",
+  "sweep_end": "2026-12-30 05:58:31",
+  "sweep_start": "2026-12-30 05:58:14",
+  "trigger": "schedule"
+}
