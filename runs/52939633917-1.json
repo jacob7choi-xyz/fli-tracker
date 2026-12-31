@@ -1,0 +1,14 @@
+{
+  "attempt_id": "52939633917-1",
+  "collection_status": "partial",
+  "completed_units": 0,
+  "expected_units": 15,
+  "group": "coastal",
+  "row_count": 0,
+  "scheduled_slot": "2026-12-31T08:00Z",
+  "sha256": null,
+  "shard_path": null,
+  "sweep_end": "2026-12-31 09:34:08",
+  "sweep_start": "2026-12-31 09:27:46",
+  "trigger": "schedule"
+}
