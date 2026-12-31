@@ -1950,6 +1950,8 @@ domestic,2026-12-30T06:00Z,0,missing
 domestic,2026-12-30T12:00Z,1,complete
 domestic,2026-12-30T18:00Z,1,partial
 domestic,2026-12-31T00:00Z,1,partial
+domestic,2026-12-31T06:00Z,0,missing
+domestic,2026-12-31T12:00Z,1,partial
 longhaul,2026-04-12(day),1,backfill
 longhaul,2026-04-13(day),1,backfill
 longhaul,2026-04-14(day),1,backfill
