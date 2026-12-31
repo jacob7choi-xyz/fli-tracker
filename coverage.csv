@@ -973,6 +973,8 @@ coastal,2026-12-30T02:00Z,0,missing
 coastal,2026-12-30T08:00Z,1,complete
 coastal,2026-12-30T14:00Z,0,missing
 coastal,2026-12-30T20:00Z,1,partial
+coastal,2026-12-31T02:00Z,0,missing
+coastal,2026-12-31T08:00Z,1,partial
 domestic,2026-04-12(day),1,backfill
 domestic,2026-04-13(day),1,backfill
 domestic,2026-04-14(day),1,backfill
