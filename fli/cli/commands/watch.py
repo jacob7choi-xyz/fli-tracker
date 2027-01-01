@@ -12,7 +12,7 @@ from fli.tracker.db import TrackerDB
 from fli.tracker.detector import check_alerts
 from fli.tracker.notifier import NotificationError, send_digest
 from fli.tracker.regions import RouteGroup, route_group
-from fli.tracker.scanner import ScanStats, route_units, scan_route
+from fli.tracker.scanner import RefusalPacer, ScanStats, route_units, scan_route
 
 logger = logging.getLogger(__name__)
 
@@ -190,9 +190,14 @@ def watch(
             # reaches still register as expected-but-not-completed
             stats = ScanStats(expected_units=sum(route_units(r) for r in routes))
 
+            pacer = RefusalPacer()
+
             for route in routes:
+                if not pacer.ready():
+                    typer.echo("Stopped early: Google kept refusing searches (HTTP 429)")
+                    break
                 typer.echo(f"  {route.origin} -> {route.destination}...", nl=False)
-                snapshots = scan_route(route, stats=stats)
+                snapshots = scan_route(route, stats=stats, pacer=pacer)
 
                 if snapshots:
                     # Check alerts BEFORE inserting so get_min_price

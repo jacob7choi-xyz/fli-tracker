@@ -6,6 +6,7 @@ stores the results in the tracker database.
 """
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -15,11 +16,20 @@ from fli.models import DateSearchFilters, PassengerInfo, TripType
 from fli.models.airport import Airport
 from fli.models.google_flights.base import MaxStops, SeatType
 from fli.search import SearchDates
+from fli.search.client import RateLimitedError
 from fli.tracker.db import TrackerDB
 from fli.tracker.models import PriceSnapshot, Route
 from fli.tracker.regions import RouteGroup, route_group
 
 logger = logging.getLogger(__name__)
+
+# In the sweeps of 2026-12-30 to 2027-01-01, Google refused long runs of
+# searches and often answered again later in the same sweep, so a sweep pauses
+# before giving up. Two pauses leave most of the workflow's 20-minute limit
+# for searching. The values are a starting point, not measured optima.
+REFUSALS_BEFORE_PAUSE = 5
+PAUSE_SECONDS = 180
+MAX_PAUSES = 2
 
 
 @dataclass
@@ -44,6 +54,49 @@ class ScanStats:
         return self.expected_units == self.completed_units
 
 
+@dataclass
+class RefusalPacer:
+    """Decides when one sweep should pause or stop because searches are refused.
+
+    Share one pacer across a sweep's routes: the refusals apply to the caller,
+    not to a route.
+    """
+
+    refused_in_a_row: int = 0
+    pauses: int = 0
+    stopped: bool = False
+
+    def ready(self) -> bool:
+        """Return whether to run another search, pausing first if one is due."""
+        if self.stopped:
+            return False
+        if self.refused_in_a_row < REFUSALS_BEFORE_PAUSE:
+            return True
+        if self.pauses == MAX_PAUSES:
+            logger.error("Searches still refused after %d pauses; stopping", self.pauses)
+            self.stopped = True
+            return False
+        self.pauses += 1
+        self.refused_in_a_row = 0
+        logger.warning(
+            "%d searches refused in a row; pausing %d seconds (%d of %d)",
+            REFUSALS_BEFORE_PAUSE,
+            PAUSE_SECONDS,
+            self.pauses,
+            MAX_PAUSES,
+        )
+        time.sleep(PAUSE_SECONDS)
+        return True
+
+    def refused(self) -> None:
+        """Record a search the server refused with HTTP 429."""
+        self.refused_in_a_row += 1
+
+    def answered(self) -> None:
+        """Record a search the server answered."""
+        self.refused_in_a_row = 0
+
+
 def route_units(route: Route) -> int:
     """Count the collection units this route's scan intends to attempt."""
     return 1 if not route.is_round_trip else len(route.durations)
@@ -58,6 +111,7 @@ def _search_duration(
     stops: MaxStops,
     start_date: date,
     end_date: date,
+    pacer: RefusalPacer,
 ) -> list[PriceSnapshot] | None:
     """Run a single SearchDates call for one duration.
 
@@ -89,6 +143,15 @@ def _search_duration(
 
     try:
         results = search_client.search(filters)
+    except RateLimitedError:
+        pacer.refused()
+        logger.error(
+            "Search refused (HTTP 429) for route %s -> %s (duration=%d)",
+            route.origin,
+            route.destination,
+            duration,
+        )
+        return None
     except Exception:
         logger.exception(
             "Search failed for route %s -> %s (duration=%d)",
@@ -98,6 +161,7 @@ def _search_duration(
         )
         return None
 
+    pacer.answered()
     if not results:
         return []
 
@@ -117,7 +181,9 @@ def _search_duration(
     return snapshots
 
 
-def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapshot]:
+def scan_route(
+    route: Route, stats: ScanStats | None = None, pacer: RefusalPacer | None = None
+) -> list[PriceSnapshot]:
     """Run date searches across all configured durations and return deduplicated snapshots.
 
     For each duration in route.durations, runs a separate SearchDates call.
@@ -129,14 +195,18 @@ def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapsh
         stats: Optional completeness accounting; completed_units is
             incremented for each search that returned (expected_units is
             the caller's responsibility, counted from intent).
+        pacer: Shared across a sweep's routes so refusals are counted
+            together. A new one is used when omitted.
 
     Returns:
         List of PriceSnapshot objects. Empty list if no results
-        or if the search fails.
+        or if the search fails. Searches are skipped once the pacer stops.
 
     """
     if route.id is None:
         raise ValueError("Route must have an assigned id before scanning")
+    if pacer is None:
+        pacer = RefusalPacer()
 
     origin = resolve_airport(route.origin)
     destination = resolve_airport(route.destination)
@@ -148,6 +218,8 @@ def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapsh
 
     # For one-way routes, duration doesn't matter -- search once
     if not route.is_round_trip:
+        if not pacer.ready():
+            return []
         result = _search_duration(
             route,
             route.durations[0],
@@ -157,6 +229,7 @@ def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapsh
             stops,
             start_date,
             end_date,
+            pacer,
         )
         if result is not None and stats is not None:
             stats.completed_units += 1
@@ -167,6 +240,8 @@ def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapsh
     all_snapshots: list[PriceSnapshot] = []
 
     for duration in route.durations:
+        if not pacer.ready():
+            break
         result = _search_duration(
             route,
             duration,
@@ -176,6 +251,7 @@ def scan_route(route: Route, stats: ScanStats | None = None) -> list[PriceSnapsh
             stops,
             start_date,
             end_date,
+            pacer,
         )
         if result is None:
             continue
