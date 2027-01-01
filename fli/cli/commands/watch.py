@@ -186,13 +186,12 @@ def watch(
             typer.echo(f"Scanning {len(routes)} active route(s){group_label}...")
             total_snapshots = 0
             all_triggers = []
-            stats = ScanStats()
+            # Count intent before scanning so units the scanner never
+            # reaches still register as expected-but-not-completed
+            stats = ScanStats(expected_units=sum(route_units(r) for r in routes))
 
             for route in routes:
                 typer.echo(f"  {route.origin} -> {route.destination}...", nl=False)
-                # Count intent before scanning so units the scanner never
-                # reaches still register as expected-but-not-completed
-                stats.expected_units += route_units(route)
                 snapshots = scan_route(route, stats=stats)
 
                 if snapshots:

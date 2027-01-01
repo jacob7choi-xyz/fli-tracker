@@ -411,6 +411,22 @@ class TestWatch:
         assert payload["completed_units"] == 1
         assert payload["notify_failed"] is False
 
+    @patch("fli.cli.commands.watch.scan_route")
+    def test_all_planned_units_are_counted_before_the_first_scan(self, mock_scan, runner, tmp_db):
+        """A sweep that ends early must still report everything it meant to do."""
+        tmp_db.add_route(Route(origin="DFW", destination="FCO", durations=[5, 7]))
+        tmp_db.add_route(Route(origin="DFW", destination="ORD", durations=[3, 5, 7]))
+        expected_at_each_scan = []
+
+        def scan(route, stats, **kwargs):
+            expected_at_each_scan.append(stats.expected_units)
+            return []
+
+        mock_scan.side_effect = scan
+        runner.invoke(app, ["watch"])
+
+        assert expected_at_each_scan == [5, 5]
+
     @patch("fli.cli.commands.watch.check_alerts", return_value=[])
     @patch("fli.cli.commands.watch.scan_route", return_value=[])
     def test_no_result_file_without_env(
