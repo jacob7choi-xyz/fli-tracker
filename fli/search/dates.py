@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from fli.core import extract_currency_from_price_token
 from fli.models import DateSearchFilters
 from fli.models.google_flights.base import TripType
-from fli.search.client import get_client
+from fli.search.client import RateLimitedError, get_client
 
 
 class DatePrice(BaseModel):
@@ -110,6 +110,7 @@ class SearchDates:
             List of DatePrice objects containing date and price pairs, or None if no results
 
         Raises:
+            RateLimitedError: If the server answers HTTP 429
             Exception: If the search fails or returns invalid data
 
         """
@@ -139,6 +140,8 @@ class SearchDates:
             ]
             return dates_data
 
+        except RateLimitedError:
+            raise
         except Exception as e:
             raise Exception(f"Search failed: {str(e)}") from e
 
