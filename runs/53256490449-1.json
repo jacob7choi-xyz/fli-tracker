@@ -1,0 +1,14 @@
+{
+  "attempt_id": "53256490449-1",
+  "collection_status": "partial",
+  "completed_units": 11,
+  "expected_units": 75,
+  "group": "domestic",
+  "row_count": 506,
+  "scheduled_slot": "2027-01-02T00:00Z",
+  "sha256": "732cb7dfe0f897314c36e30560a243223c86a31252c337c40535c4ab97c9fa1c",
+  "shard_path": "archive/date=2027-01-02/group=domestic/run=2027-01-02T05-51-29Z.csv.gz",
+  "sweep_end": "2027-01-02 06:01:00",
+  "sweep_start": "2027-01-02 05:51:29",
+  "trigger": "schedule"
+}
