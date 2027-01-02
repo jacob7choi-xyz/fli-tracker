@@ -1,0 +1,14 @@
+{
+  "attempt_id": "53267760155-1",
+  "collection_status": "partial",
+  "completed_units": 0,
+  "expected_units": 36,
+  "group": "longhaul",
+  "row_count": 0,
+  "scheduled_slot": "2027-01-02T07:00Z",
+  "sha256": null,
+  "shard_path": null,
+  "sweep_end": "2027-01-02 07:51:40",
+  "sweep_start": "2027-01-02 07:43:40",
+  "trigger": "schedule"
+}
