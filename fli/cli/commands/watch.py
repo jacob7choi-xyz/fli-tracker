@@ -76,10 +76,10 @@ def _write_sweep_result(
 ) -> None:
     """Write the explicit collection result to FLI_SWEEP_RESULT, if set.
 
-    This file, not the process exit code, is the source of truth for
-    collection completeness: the scanner swallows per-search failures by
-    design, so exit 0 does not imply every intended unit was collected.
-    Consumers treat a missing file as an incomplete (crashed) sweep.
+    This file is the source of truth for collection completeness. The exit
+    code also reports an incomplete sweep, but carries no counts and says
+    nothing when the process is killed. Consumers treat a missing file as an
+    incomplete (crashed) sweep.
     """
     result_path = os.environ.get("FLI_SWEEP_RESULT")
     if not result_path:
@@ -94,6 +94,25 @@ def _write_sweep_result(
     }
     with open(result_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
+
+
+def _exit_if_failed(stats: ScanStats, notify_failure: str | None) -> None:
+    """Exit non-zero when the sweep missed searches or could not send its digest.
+
+    Call this last: everything collected must already be stored and the
+    result file written. Exits 2 for a notification failure, 3 for an
+    incomplete sweep; both problems are printed when both occurred.
+    """
+    if not stats.complete:
+        typer.echo(
+            f"Incomplete sweep: {stats.completed_units}/{stats.expected_units} searches completed",
+            err=True,
+        )
+    if notify_failure is not None:
+        typer.echo(f"Notification failed: {notify_failure}", err=True)
+        raise typer.Exit(2)
+    if not stats.complete:
+        raise typer.Exit(3)
 
 
 def watch(
@@ -168,9 +187,7 @@ def watch(
             _write_sweep_result(
                 stats, len(snapshots), len(triggers), sent, notify_failure is not None
             )
-            if notify_failure is not None:
-                typer.echo(f"Notification failed: {notify_failure}", err=True)
-                raise typer.Exit(2)
+            _exit_if_failed(stats, notify_failure)
         else:
             routes = db.list_routes(active_only=True)
             if group_filter is not None:
@@ -231,8 +248,6 @@ def watch(
             _write_sweep_result(
                 stats, total_snapshots, len(all_triggers), total_sent, notify_failure is not None
             )
-            if notify_failure is not None:
-                typer.echo(f"Notification failed: {notify_failure}", err=True)
-                raise typer.Exit(2)
+            _exit_if_failed(stats, notify_failure)
     finally:
         db.close()

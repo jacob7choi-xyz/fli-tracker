@@ -41,8 +41,8 @@ class ScanStats:
     including a legitimate zero-fare result (that is an observation); a
     network/API/parser failure is not completed. expected_units is set by
     the caller from intent, so units the scanner never reached still count
-    as expected. Exit code 0 does not imply completeness -- these counts
-    are the explicit collection result (2026-07 incident).
+    as expected. These counts are the explicit collection result
+    (2026-07 incident); `fli watch` exits non-zero when they differ.
     """
 
     expected_units: int = 0

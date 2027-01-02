@@ -134,12 +134,10 @@ mechanism provides.
   surrounding schedule. Detection latency is therefore at least one group
   interval, six hours, and longer if consecutive slots are lost. This is a
   provenance record that happens to expose gaps, not an uptime monitor.
-- **Parse failure aborts the sweep**: a search response that returns but
-  fails parsing stops the sweep loudly (unexpected upstream contract
-  drift deserves visibility, not per-unit recovery). Already-collected
-  routes stay persisted, the attempt publishes as partial, the run goes
-  red. Downgrading specific parse failures to per-unit recovery is a
-  follow-up decision, not incident scope.
+- **Parse failure counts as a failed search**: a search response that returns
+  but fails parsing is logged and the sweep carries on with the next search.
+  Already-collected routes stay persisted, the attempt publishes as partial,
+  and the run goes red.
 
 ## The 2026-06/07 collection outage
 
@@ -183,7 +181,8 @@ destroyed CI runners.
   returned (a search returning zero fares is a completed observation; a
   network/API/parser failure is not).
 - `partial`: a record exists but some units did not complete, or the sweep
-  died before writing its explicit result. The shard's rows are valid
+  died before writing its explicit result. Since January 2027 such a sweep
+  also fails its run, which triggers the best-effort alert email. The shard's rows are valid
   observations; the slot is just not a full sweep.
 - `pre-manifest`: shard predates per-attempt provenance (before
   2026-07-23). Completeness is unknown and deliberately not guessed;

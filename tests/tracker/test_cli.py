@@ -283,28 +283,24 @@ class TestAlertRemove:
 
 
 class TestWatch:
-    @patch("fli.cli.commands.watch.scan_route")
+    FARE = DatePrice(date=(datetime(2099, 1, 1), datetime(2099, 1, 8)), price=500.0)
+
+    @patch("fli.tracker.scanner.SearchDates")
     @patch("fli.cli.commands.watch.check_alerts", return_value=[])
-    def test_watch_single_route(self, mock_check, mock_scan, runner, tmp_db):
+    def test_watch_single_route(self, mock_check, mock_search_cls, runner, tmp_db):
         route = tmp_db.add_route(Route(origin="DFW", destination="FCO"))
-        mock_scan.return_value = [
-            PriceSnapshot(
-                route_id=route.id, departure_date="2026-07-15", price=500.0, currency="USD"
-            )
-        ]
+        mock_search_cls.return_value.search.return_value = [self.FARE]
 
         result = runner.invoke(app, ["watch", "--route", str(route.id)])
         assert result.exit_code == 0
         assert "Stored" in result.output
 
-    @patch("fli.cli.commands.watch.scan_route")
+    @patch("fli.tracker.scanner.SearchDates")
     @patch("fli.cli.commands.watch.check_alerts", return_value=[])
-    def test_watch_all_routes(self, mock_check, mock_scan, runner, tmp_db):
+    def test_watch_all_routes(self, mock_check, mock_search_cls, runner, tmp_db):
         tmp_db.add_route(Route(origin="DFW", destination="FCO"))
         tmp_db.add_route(Route(origin="JFK", destination="LHR"))
-        mock_scan.return_value = [
-            PriceSnapshot(route_id=1, departure_date="2026-07-15", price=500.0, currency="USD")
-        ]
+        mock_search_cls.return_value.search.return_value = [self.FARE]
 
         result = runner.invoke(app, ["watch"])
         assert result.exit_code == 0
@@ -388,11 +384,7 @@ class TestWatch:
     def test_sweep_result_file_reports_explicit_counts(
         self, mock_search_cls, mock_check, runner, tmp_db, tmp_path, monkeypatch
     ):
-        """The result file, not the exit code, is the completeness source.
-
-        One route's search fails (swallowed by the scanner, exit stays 0);
-        expected_units != completed_units must record that.
-        """
+        """One failed search is recorded in the result file and fails the command."""
         import json
         from unittest.mock import MagicMock as MM
 
@@ -408,7 +400,8 @@ class TestWatch:
 
         result = runner.invoke(app, ["watch"])
 
-        assert result.exit_code == 0  # scanner swallows the failure by design
+        assert result.exit_code == 3
+        assert "1/2 searches completed" in result.output
         payload = json.loads(result_path.read_text())
         assert payload["expected_units"] == 2
         assert payload["completed_units"] == 1
@@ -424,9 +417,8 @@ class TestWatch:
 
         for destination in ("ORD", "MIA", "LAX", "JFK", "SEA", "BOS", "DEN"):
             tmp_db.add_route(Route(origin="DFW", destination=destination, durations=[3, 5, 7]))
-        fare = DatePrice(date=(datetime(2099, 1, 1), datetime(2099, 1, 4)), price=99.0)
         search = mock_search_cls.return_value.search
-        search.side_effect = [[fare]] + [RateLimitedError("429")] * 20
+        search.side_effect = [[self.FARE]] + [RateLimitedError("429")] * 20
         result_path = tmp_path / "sweep_result.json"
         monkeypatch.setenv("FLI_SWEEP_RESULT", str(result_path))
 
@@ -435,9 +427,22 @@ class TestWatch:
         assert search.call_count == 16
         assert [c.args[0] for c in mock_sleep.call_args_list] == [180, 180]
         assert "Stopped early" in result.output
+        assert result.exit_code == 3
         payload = json.loads(result_path.read_text())
         assert (payload["completed_units"], payload["expected_units"]) == (1, 21)
         assert tmp_db._conn.execute("SELECT COUNT(*) FROM price_snapshots").fetchone()[0] == 1
+
+    @patch("fli.tracker.scanner.SearchDates")
+    def test_a_failed_search_on_a_single_route_fails_the_command(
+        self, mock_search_cls, runner, tmp_db
+    ):
+        route = tmp_db.add_route(Route(origin="DFW", destination="FCO", durations=[5, 7]))
+        mock_search_cls.return_value.search.side_effect = [Exception("API error"), None]
+
+        result = runner.invoke(app, ["watch", "--route", str(route.id)])
+
+        assert result.exit_code == 3
+        assert "1/2 searches completed" in result.output
 
     @patch("fli.cli.commands.watch.scan_route")
     def test_all_planned_units_are_counted_before_the_first_scan(self, mock_scan, runner, tmp_db):
@@ -455,11 +460,11 @@ class TestWatch:
 
         assert expected_at_each_scan == [5, 5]
 
-    @patch("fli.cli.commands.watch.check_alerts", return_value=[])
-    @patch("fli.cli.commands.watch.scan_route", return_value=[])
+    @patch("fli.tracker.scanner.SearchDates")
     def test_no_result_file_without_env(
-        self, mock_scan, mock_check, runner, tmp_db, tmp_path, monkeypatch
+        self, mock_search_cls, runner, tmp_db, tmp_path, monkeypatch
     ):
+        mock_search_cls.return_value.search.return_value = None
         monkeypatch.delenv("FLI_SWEEP_RESULT", raising=False)
         tmp_db.add_route(Route(origin="DFW", destination="FCO"))
 
