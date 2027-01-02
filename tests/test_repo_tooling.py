@@ -152,3 +152,11 @@ class TestMakeCiTargetsRealJobs:
                 assert re.search(rf"^  {re.escape(job)}:\s*$", text, re.MULTILINE), (
                     f"make ci asks for job {job!r} but {wf} defines no such job"
                 )
+
+
+@pytest.mark.parametrize("group", ["domestic", "coastal", "longhaul"])
+def test_the_sweep_alert_also_covers_timeouts(group):
+    """A job that hits its time limit is cancelled, which failure() does not match."""
+    workflow = (ROOT / f".github/workflows/watch-{group}.yml").read_text()
+    step = workflow.split("- name: Notify on failure (best effort)")[1]
+    assert step.split("if: ")[1].splitlines()[0] == "failure() || cancelled()"

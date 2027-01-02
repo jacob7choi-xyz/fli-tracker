@@ -106,8 +106,8 @@ def read_collection_result(result_path: str | None) -> dict | None:
     A missing OR unreadable/malformed file means the sweep died before (or
     while) writing its result: the attempt is partial by definition, and a
     corrupt result file must never block archive publication (Tier A may
-    not be gated on lower-tier inputs). Exit codes are never consulted --
-    the scanner swallows per-search failures, so exit 0 proves nothing.
+    not be gated on lower-tier inputs). Exit codes are never consulted: they
+    carry no counts, and a killed sweep leaves none.
     """
     if not result_path or not os.path.exists(result_path):
         return None

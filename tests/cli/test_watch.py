@@ -38,7 +38,8 @@ class TestWatchGroupFlag:
         """Case normalization: 'DOMESTIC' should be accepted as 'domestic'."""
         mock_db.add_route(Route(origin="DFW", destination="ORD"))
 
-        with patch("fli.cli.commands.watch.scan_route", return_value=[]):
+        with patch("fli.tracker.scanner.SearchDates") as search_cls:
+            search_cls.return_value.search.return_value = None
             result = runner.invoke(app, ["watch", "--group", "DOMESTIC"])
 
         assert result.exit_code == 0
@@ -47,7 +48,8 @@ class TestWatchGroupFlag:
         """Case normalization: 'LongHaul' should be accepted as 'longhaul'."""
         mock_db.add_route(Route(origin="DFW", destination="FCO"))
 
-        with patch("fli.cli.commands.watch.scan_route", return_value=[]):
+        with patch("fli.tracker.scanner.SearchDates") as search_cls:
+            search_cls.return_value.search.return_value = None
             result = runner.invoke(app, ["watch", "--group", "LongHaul"])
 
         assert result.exit_code == 0

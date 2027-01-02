@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from fli.search.client import RateLimitedError
 from fli.search.dates import DatePrice
 from fli.tracker.db import TrackerDB
 from fli.tracker.models import PriceSnapshot, Route
@@ -353,6 +354,56 @@ class TestScanStats:
 
         assert mock_instance.search.call_count == 1
         assert len(snapshots) == 2
+
+
+# ------------------------------------------------------------------
+# refused searches
+# ------------------------------------------------------------------
+
+
+class TestRefusedSearches:
+    """Pausing when Google answers HTTP 429, with SearchDates and sleep faked.
+
+    Each outcome is one search: "x" refused, "!" failed another way, "." answered.
+    """
+
+    def _scan(self, outcomes: str):
+        """Scan one route with one duration per outcome; return stats, searches, pauses."""
+        answers = {"x": RateLimitedError("429"), "!": Exception("timeout"), ".": None}
+        stats = ScanStats(expected_units=len(outcomes))
+        route = _make_route(durations=list(range(1, len(outcomes) + 1)))
+        with (
+            patch("fli.tracker.scanner.SearchDates") as search_cls,
+            patch("time.sleep") as sleep,
+        ):
+            search = search_cls.return_value.search
+            search.side_effect = [answers[o] for o in outcomes]
+            scan_route(route, stats=stats)
+        return stats, search.call_count, [c.args[0] for c in sleep.call_args_list]
+
+    def test_pauses_after_five_in_a_row_then_carries_on(self):
+        stats, searches, pauses = self._scan("xxxxx...")
+        assert pauses == [180]
+        assert (searches, stats.completed_units) == (8, 3)
+
+    @pytest.mark.parametrize(
+        "outcomes",
+        [
+            "xxxx.xxxx.",  # an answer starts the count again
+            "!!!!!!.",  # other failures are not refusals
+            "..xxxxx",  # nothing left to wait for
+        ],
+    )
+    def test_does_not_pause_without_need(self, outcomes):
+        _, searches, pauses = self._scan(outcomes)
+        assert pauses == []
+        assert searches == len(outcomes)
+
+    def test_stops_at_the_third_run_of_refusals(self):
+        stats, searches, pauses = self._scan("x" * 15 + "...")
+        assert pauses == [180, 180]
+        assert searches == 15
+        assert stats.complete is False
 
 
 # ------------------------------------------------------------------
