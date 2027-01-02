@@ -152,6 +152,33 @@ squeeze the file under the limit, the push succeeded) and total from
 first push, the constant-marker notification log, notification-log
 pruning, DB size gates, and runtime-only credentials.
 
+## Empty searches recorded as complete, 2026-07-24 to 2027-01-02
+
+Until 2027-01-02 a search that Google answered with an error status and no
+fares was counted as completed. A sweep could therefore be recorded as
+`complete` while collecting few or no prices. Error replies have counted as
+failed searches since then.
+
+Searches with no archived rows, in scheduled sweeps recorded as `complete`:
+
+| Period (sweep start, UTC) | Searches | Without rows |
+|---|---|---|
+| 2026-07-24 to 2026-10-11 | 36,864 | 5.5% |
+| 2026-10-12 to 2026-10-18 | 3,114 | 20.4% |
+| 2026-10-19 to 2026-10-31 | 5,811 | 2.1% |
+| 2026-11-01 to 2026-11-15 | 4,599 | 11.1% |
+| 2026-11-16 to 2026-11-30 | 3,654 | 31.7% |
+| 2026-12-01 to 2026-12-30 | 7,605 | 68.4% |
+
+Replies were not stored, so an error cannot be told apart from a route that
+really had no fares. One reply captured on 2027-01-02 was an error. That
+errors explain the earlier gaps is an inference.
+
+For any sweep before 2027-01-02, do not rely on `complete` or
+`completed_units` alone. Compare the number of distinct route and trip-length
+pairs in the shard with the manifest's `expected_units`. The rows that were archived are not affected,
+and the manifests are left as written.
+
 ## Coverage by period (from coverage.csv, 2026-07-23)
 
 A slot is one scheduled sweep: 4 per day per group (domestic, coastal,
@@ -179,7 +206,8 @@ destroyed CI runners.
 
 - `complete`: a `runs/` record exists and every intended collection unit
   returned (a search returning zero fares is a completed observation; a
-  network/API/parser failure is not).
+  network/API/parser failure is not). Before 2027-01-02 an error reply with no
+  fares also counted as returned; see "Empty searches recorded as complete".
 - `partial`: a record exists but some units did not complete, or the sweep
   died before writing its explicit result. Since January 2027 such a sweep
   also fails its run, which triggers the best-effort alert email. The shard's rows are valid
