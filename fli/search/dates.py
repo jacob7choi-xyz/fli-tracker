@@ -124,8 +124,14 @@ class SearchDates:
                 allow_redirects=True,
             )
             response.raise_for_status()
-            parsed = json.loads(response.text.lstrip(")]}'"))[0][2]
+            row = json.loads(response.text.lstrip(")]}'"))[0]
+            parsed = row[2]
             if not parsed:
+                # Google can answer HTTP 200 with an error status in place of
+                # the payload. That is a failed search, not a lack of fares.
+                status = row[5] if len(row) > 5 else None
+                if status:
+                    raise ValueError(f"Google returned error {status[0]} instead of fares")
                 return None
 
             data = json.loads(parsed)
